@@ -1,0 +1,258 @@
+{
+  "paths": {
+    "raw_dataset_root": "data/marine-debris-fls-datasets/md_fls_dataset/data/watertank-segmentation",
+    "canonical_root": "data/canonical",
+    "train_cache_root": "data/supervision/train",
+    "val_cache_root": "data/supervision/val"
+  },
+  "dataset": {
+    "name": "MarineDebris",
+    "layout": "ImagesMasks"
+  },
+  "split": {
+    "method": "sorted_then_python_random_shuffle",
+    "seed": 1,
+    "counts": {
+      "train": 1494,
+      "val": 187,
+      "test": 187
+    }
+  },
+  "preprocessing": {
+    "resize_policy": "exact_resize",
+    "image_interpolation": "lanczos",
+    "mask_interpolation": "nearest",
+    "image_padding": "edge",
+    "caster_grayscale": "round_half_up_bt601",
+    "acoustic_fan": {
+      "rgb_distance_threshold": 6.0,
+      "closing_size": 5,
+      "largest_component": true,
+      "fill_holes": true,
+      "sector_hull_from_content_bottom_center": true
+    }
+  },
+  "data": {
+    "input_size": [480, 320],
+    "c4_hw": [30, 20],
+    "num_classes": 12,
+    "ignore_index": 12,
+    "num_workers": 4,
+    "augmentation_profile": "sonar_global_sync_v1",
+    "augmentation": {
+      "horizontal_flip_probability": 0.5,
+      "rotation_probability": 0.6,
+      "rotation_degrees_min": -3.0,
+      "rotation_degrees_max": 3.0,
+      "scale_probability": 0.6,
+      "scale_min": 0.94,
+      "scale_max": 1.0,
+      "fit_margin_pixels": 1.0,
+      "brightness_probability": 0.6,
+      "brightness_delta_min": -0.03,
+      "brightness_delta_max": 0.03,
+      "contrast_probability": 0.8,
+      "contrast_min": 0.92,
+      "contrast_max": 1.08,
+      "gain_probability": 0.8,
+      "gain_min": 0.92,
+      "gain_max": 1.08,
+      "gamma_probability": 0.5,
+      "gamma_min": 0.92,
+      "gamma_max": 1.08,
+      "sensor_noise_probability": 0.35,
+      "sensor_noise_std_min": 0.002,
+      "sensor_noise_std_max": 0.012,
+      "speckle_probability": 0.35,
+      "speckle_std_min": 0.005,
+      "speckle_std_max": 0.025,
+      "blur_probability": 0.1,
+      "blur_sigma_min": 0.2,
+      "blur_sigma_max": 0.6,
+      "sharpen_probability": 0.1,
+      "sharpen_amount_min": 0.05,
+      "sharpen_amount_max": 0.2
+    },
+    "normalization": {
+      "profile": "train_acoustic_fan_grayscale",
+      "channels": "rgb_repeated_grayscale",
+      "statistics_split": "train",
+      "mean": [0.2895488796706443, 0.2895488796706443, 0.2895488796706443],
+      "std": [0.15399020101490615, 0.15399020101490615, 0.15399020101490615]
+    }
+  },
+  "model": {
+    "segmentor": "UPerNet",
+    "encoder": "resnet50_deep_stem_3x3x3",
+    "encoder_layers": [3, 4, 6, 3],
+    "fpn_channels": 256,
+    "ppm_bins": [1, 2, 3, 6],
+    "c4_channels": 1024,
+    "output_align_corners": true,
+    "strict_shape_contract": true
+  },
+  "initialization": {
+    "encoder_checkpoint": "weights/resnet50-imagenet.pth",
+    "encoder_url": "http://sceneparsing.csail.mit.edu/model/pretrained_resnet/resnet50-imagenet.pth",
+    "encoder_policy": "exact_full_encoder_allow_missing_bn_counters",
+    "decoder_conv": "kaiming_normal_default",
+    "decoder_batchnorm_weight": 1.0,
+    "decoder_batchnorm_bias": 0.0001
+  },
+  "cupt": {
+    "enabled": true,
+    "marginal": "symmetric",
+    "in_channels": 1024,
+    "hidden_channels": 128,
+    "groups": 8,
+    "lambda_cupt": 0.05,
+    "warmup_fraction": 0.2,
+    "support_negative_positive_ratio": 3.0,
+    "fields": ["source", "sink", "matched", "unmatched", "offset_r"],
+    "field_weights": {
+      "source": 1.0,
+      "sink": 1.0,
+      "matched": 0.5,
+      "unmatched": 0.5,
+      "offset_r": 0.25
+    }
+  },
+  "dch": {
+    "enabled": true,
+    "in_channels": 1024,
+    "embed_channels": 32,
+    "flow_scale_quantile": 0.95,
+    "flow_scale": null,
+    "occupancy_threshold": 0.05,
+    "negative_positive_ratio": 3.0,
+    "lambda_occupancy": 0.02,
+    "lambda_magnitude": 0.01,
+    "lambda_div": 0.01,
+    "eps_flow": 1e-6,
+    "use_curl": false,
+    "use_connection": false
+  },
+  "ctda": {
+    "enabled": true,
+    "variant": "polar_outward",
+    "channels": 1024,
+    "hidden_channels": 128,
+    "groups": 8,
+    "max_learned_offset": 2.0,
+    "radial_direction": "outward",
+    "radial_init_logit": -4.0,
+    "causal_shift": 0.125,
+    "residual_scale": 0.5,
+    "lambda_radial_distillation": 0.02,
+    "local_regularization": 0.01
+  },
+  "caster": {
+    "profile": "baseline",
+    "v10_parameters": "parameters/v10_full_train_seed1.json",
+    "v12_parameters": "parameters/v12_phase_b_final_hybrid_seed1.json",
+    "relation": {
+      "sink_dedup_iou": 0.8
+    }
+  },
+  "uot": {
+    "implementation": "POT",
+    "required_pot_version": "0.9.7",
+    "dtype": "float64",
+    "reg": 0.06,
+    "area_exponent": 0.5,
+    "min_node_mass": 1e-8,
+    "min_delta_r": 1e-6,
+    "max_delta_r": null,
+    "max_abs_delta_theta": null,
+    "theta_scale": 0.1,
+    "radial_scale": null,
+    "radial_target": 0.0,
+    "lambda_theta": 1.0,
+    "lambda_radial": 0.25,
+    "lambda_evidence": 1.0,
+    "confidence_weight": 0.5,
+    "cost_quantile": 0.95,
+    "illegal_cost_min": 20.0,
+    "illegal_cost_margin": 5.0,
+    "num_iter_max": 1000,
+    "stop_threshold": 1e-7,
+    "stabilization_threshold": 1e100,
+    "illegal_mass_tolerance": 1e-6,
+    "kkt_tolerance": 1e-4,
+    "solver_method": "sinkhorn",
+    "branches": {
+      "symmetric": {"tau_source": 1.0, "tau_sink": 1.0},
+      "asymmetric": {"tau_source": 1.0, "tau_sink": 0.5}
+    }
+  },
+  "loss": {
+    "mode": "ce_dice_focal",
+    "weights": {"ce": 1.0, "dice": 1.0, "focal": 1.0},
+    "class_weights_apply_to": ["ce"],
+    "class_weight_derivation": {
+      "minimum": 0.5,
+      "maximum": 2.5
+    },
+    "class_weights": [
+      0.5,
+      1.0057395988577496,
+      0.9970140027025943,
+      0.918097190123486,
+      1.1477286080307723,
+      1.1771780591029233,
+      1.0435105728011582,
+      1.1536615103272885,
+      1.2469194652892845,
+      0.8816745271618204,
+      1.1973436902731034,
+      0.7311327753298194
+    ],
+    "focal_alpha": 0.5,
+    "focal_gamma": 2.0,
+    "dice_smooth": 1e-5
+  },
+  "optimizer": {
+    "type": "adamw",
+    "anchor_batch": 8,
+    "anchor_lr": 0.0001,
+    "lr_policy": "sqrt_global_batch",
+    "lr_cap": 0.0002,
+    "betas": [0.9, 0.999],
+    "eps": 1e-8,
+    "amsgrad": false,
+    "weight_decay": 0.0005,
+    "weight_decay_policy": "exclude_bias_norm_and_scalar"
+  },
+  "scheduler": {
+    "type": "warmup_cosine_per_step",
+    "warmup_epochs": 5,
+    "min_lr_fraction": 0.02
+  },
+  "train": {
+    "device": "cuda",
+    "epochs": 300,
+    "batch_size": 8,
+    "world_size": 1,
+    "grad_accumulation": 1,
+    "grad_clip": 5.0,
+    "amp": true,
+    "amp_dtype": "float16",
+    "amp_init_scale": 16.0,
+    "amp_growth_interval": 2000,
+    "freeze_bn_running_stats": false
+  },
+  "evaluation": {
+    "selection_split": "val",
+    "final_split": "test",
+    "metric": "mean_iou",
+    "metric_space": "canonical_480x320",
+    "interval_epochs": 1,
+    "batch_size": 8,
+    "num_workers": 4,
+    "amp": true
+  },
+  "experiment": {
+    "seed": 1,
+    "deterministic": true
+  }
+}
